@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bruna</string>
+    <string name="accessibility_service_label">Bruna — Agente de Tela</string>
+    <string name="accessibility_service_description">Permite que a assistente Bruna leia elementos da tela, clique em botões, digite textos e navegue em aplicativos por comando de voz para você.</string>
+</resources>

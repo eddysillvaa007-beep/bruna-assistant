@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BrunaAssistant" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#FF150E16</item>
+        <item name="android:navigationBarColor">#FF150E16</item>
+        <item name="android:windowBackground">#FF150E16</item>
+    </style>
+</resources>
