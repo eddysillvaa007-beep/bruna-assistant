@@ -138,6 +138,9 @@ class MainActivity : ComponentActivity() {
                             app.appUpdater.launchInstaller(apkFile)
                         },
                         onDismissUpdate = { app.appUpdater.dismissBanner() },
+                        onShareImage = { file ->
+                            com.bruna.assistant.actions.ImageStorageHelper.shareImage(this, file)
+                        },
                         onSendText = { app.agent.sendUserCommand(it) },
                         onClearChat = { app.agent.clearConversation() },
                         onOpenSettings = { showSettings = true },

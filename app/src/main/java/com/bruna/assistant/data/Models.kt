@@ -13,6 +13,7 @@ data class ChatMessage(
     val isUser: Boolean,
     val text: String,
     val actionBadges: List<String> = emptyList(),
+    val imagePath: String? = null,
     val timestampMs: Long = System.currentTimeMillis()
 )
 
@@ -37,6 +38,7 @@ data class BrunaConfig(
     val apiKey: String = "",
     val userName: String = "",
     val llmModel: String = DEFAULT_LLM_MODEL,
+    val imageModel: String = DEFAULT_IMAGE_MODEL,
     val useNeuralVoice: Boolean = true,
     val ttsModel: String = DEFAULT_TTS_MODEL,
     val ttsVoice: String = DEFAULT_TTS_VOICE,
@@ -51,6 +53,7 @@ data class BrunaConfig(
 
     companion object {
         const val DEFAULT_LLM_MODEL = "gemini-3.5-flash-lite"
+        const val DEFAULT_IMAGE_MODEL = "gemini-3.1-flash-lite-image"
         const val DEFAULT_TTS_MODEL = "gemini-3.8-flash-lite-tts"
         const val DEFAULT_TTS_VOICE = "Vindemiatrix"
 
@@ -58,6 +61,12 @@ data class BrunaConfig(
             "gemini-3.5-flash-lite" to "Gemini 3.5 Flash-Lite (Rápido e econômico)",
             "gemini-2.5-flash-lite" to "Gemini 2.5 Flash-Lite (Compatível / leve)",
             "gemini-3.8-flash" to "Gemini 3.8 Flash (Mais inteligente)"
+        )
+
+        val IMAGE_MODELS = listOf(
+            "gemini-3.1-flash-lite-image" to "Nano Banana 2 Lite (Mais rápido)",
+            "gemini-3.1-flash-image" to "Nano Banana 2 (Equilibrado)",
+            "gemini-nano-banana-3" to "Nano Banana 3 (Máxima qualidade)"
         )
 
         val TTS_MODELS = listOf(

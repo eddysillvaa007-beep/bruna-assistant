@@ -76,6 +76,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.bruna.assistant.data.AssistantPhase
 import com.bruna.assistant.data.BrunaConfig
 import com.bruna.assistant.data.ChatMessage
@@ -117,6 +126,7 @@ fun MainScreen(
     onDownloadUpdate: (ReleaseInfo) -> Unit,
     onInstallUpdate: (File) -> Unit,
     onDismissUpdate: () -> Unit,
+    onShareImage: (File) -> Unit,
     onSendText: (String) -> Unit,
     onClearChat: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -125,7 +135,16 @@ fun MainScreen(
     onToggleOverlayBubble: () -> Unit
 ) {
     var typedText by remember { mutableStateOf("") }
+    var previewImageFile by remember { mutableStateOf<File?>(null) }
     val listState = rememberLazyListState()
+
+    previewImageFile?.let { file ->
+        FullscreenImageDialog(
+            file = file,
+            onShare = { onShareImage(file) },
+            onDismiss = { previewImageFile = null }
+        )
+    }
 
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
@@ -253,7 +272,11 @@ fun MainScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(messages, key = { it.id }) { msg ->
-                ChatBubble(message = msg)
+                ChatBubble(
+                    message = msg,
+                    onImageClick = { previewImageFile = it },
+                    onShareImage = onShareImage
+                )
             }
         }
 
@@ -279,11 +302,11 @@ fun MainScreen(
         // Quick Voice Suggestion Chips
         val suggestions = remember {
             listOf(
+                "Criar imagem de um leão futurista",
                 "Abrir WhatsApp",
                 "Colocar alarme às 7h",
                 "Ligar lanterna",
                 "Tocar música relaxante",
-                "Que horas são e quanta bateria eu tenho?",
                 "O que está na minha tela?"
             )
         }
@@ -535,7 +558,11 @@ private fun BrunaVoiceOrb(
 }
 
 @Composable
-private fun ChatBubble(message: ChatMessage) {
+private fun ChatBubble(
+    message: ChatMessage,
+    onImageClick: (File) -> Unit,
+    onShareImage: (File) -> Unit
+) {
     val alignment = if (message.isUser) Alignment.CenterEnd else Alignment.CenterStart
     val bubbleColor = if (message.isUser) RosePrimary.copy(alpha = 0.22f) else PlumSurface
     val borderColor = if (message.isUser) RosePrimary.copy(alpha = 0.5f) else PlumSurfaceHigh
@@ -545,7 +572,7 @@ private fun ChatBubble(message: ChatMessage) {
         contentAlignment = alignment
     ) {
         Surface(
-            modifier = Modifier.widthIn(max = 310.dp),
+            modifier = Modifier.widthIn(max = 316.dp),
             shape = RoundedCornerShape(
                 topStart = 18.dp,
                 topEnd = 18.dp,
@@ -570,6 +597,62 @@ private fun ChatBubble(message: ChatMessage) {
                     lineHeight = 20.sp
                 )
 
+                val imgPath = message.imagePath
+                if (!imgPath.isNullOrBlank()) {
+                    val imgFile = remember(imgPath) { File(imgPath) }
+                    val bitmap = remember(imgPath) {
+                        if (imgFile.exists()) {
+                            BitmapFactory.decodeFile(imgFile.absolutePath)?.asImageBitmap()
+                        } else {
+                            null
+                        }
+                    }
+                    if (bitmap != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = "Imagem criada pela Bruna",
+                            contentScale = ContentScale.FillWidth,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onImageClick(imgFile) }
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onShareImage(imgFile) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = RosePrimary.copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, RosePrimary.copy(alpha = 0.5f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Share,
+                                        contentDescription = "Compartilhar",
+                                        tint = RosePrimary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = "Compartilhar",
+                                        color = CreamText,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (message.actionBadges.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Row(
@@ -591,6 +674,75 @@ private fun ChatBubble(message: ChatMessage) {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FullscreenImageDialog(
+    file: File,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val bitmap = remember(file.absolutePath) {
+        if (file.exists()) BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() else null
+    }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xEE0D080E))
+                .clickable(onClick = onDismiss)
+                .padding(16.dp)
+        ) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = "Imagem ampliada",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.84f)
+                        .align(Alignment.Center)
+                        .clip(RoundedCornerShape(16.dp))
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onShare),
+                    color = PlumSurfaceHigh
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "Compartilhar",
+                        tint = CreamText,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+                Surface(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismiss),
+                    color = PlumSurfaceHigh
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Fechar",
+                        tint = CreamText,
+                        modifier = Modifier.padding(10.dp)
+                    )
                 }
             }
         }

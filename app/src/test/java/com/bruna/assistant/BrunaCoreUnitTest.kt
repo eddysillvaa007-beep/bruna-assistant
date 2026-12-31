@@ -149,4 +149,34 @@ class BrunaCoreUnitTest {
         assertEquals("v1.4.0", parsedManifest?.versionTag)
         assertEquals(17500000L, parsedManifest?.apkSizeBytes)
     }
+
+    @Test
+    fun parseGeneratedImageResponse_decodesInlineImageData() {
+        val sampleImg = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        val encoded = Base64.getEncoder().encodeToString(sampleImg)
+        val rawJson = """
+            {
+              "candidates": [
+                {
+                  "content": {
+                    "role": "model",
+                    "parts": [
+                      { "text": "Aqui está sua imagem!" },
+                      {
+                        "inlineData": {
+                          "mimeType": "image/png",
+                          "data": "$encoded"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = GeminiClient.parseGeneratedImageResponse(rawJson)
+        assertEquals("image/png", parsed.mimeType)
+        assertTrue(parsed.bytes.contentEquals(sampleImg))
+        assertEquals("Aqui está sua imagem!", parsed.caption)
+    }
 }

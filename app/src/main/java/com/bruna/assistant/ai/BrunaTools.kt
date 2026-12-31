@@ -57,6 +57,12 @@ object BrunaTools {
             MODO DE CONVERSA CONTÍNUA:
             - $handsFreeNote
 
+            CRIAÇÃO DE IMAGENS:
+            - Você sabe criar imagens incríveis usando a ferramenta `generate_image`.
+            - Sempre que o usuário pedir para criar, desenhar, gerar ou fazer uma imagem (ex.: "cria uma imagem de...", "faz um desenho de...", "gera uma foto de..."), chame `generate_image` IMEDIATAMENTE com uma descrição rica e fiel exatamente ao que ele pediu, SEM questionar e SEM ficar fazendo perguntas extras antes.
+            - Escolha automaticamente a proporção adequada (`9:16` para papel de parede/celular/vertical, `16:9` para paisagem/horizontal, `1:1` para padrão/foto quadrada).
+            - A imagem já aparece direto na tela da conversa e é salva automaticamente na Galeria do celular.
+
             COMO CONTROLAR O CELULAR:
             - Prefira comandos diretos sempre que houver uma ferramenta específica (abrir app, alarme, timer, lanterna, volume, pesquisar, tocar música, abrir WhatsApp, ligar, status do aparelho).
             - Para tarefas dentro de apps (ex.: clicar em um botão, preencher um campo, ler o que está na tela, curtir, navegar em menus):
@@ -328,6 +334,18 @@ object BrunaTools {
                 properties = mapOf(
                     "auto_download" to prop("boolean", "Se true, já baixa e abre a instalação caso exista versão nova.")
                 )
+            )
+        )
+
+        declarations.put(
+            functionDecl(
+                name = "generate_image",
+                description = "Cria e gera uma imagem exatamente como o usuário descreveu, exibe direto no chat e salva automaticamente na Galeria do celular.",
+                properties = mapOf(
+                    "prompt" to prop("string", "Descrição visual detalhada e fiel exatamente do que o usuário pediu para gerar."),
+                    "aspect_ratio" to prop("string", "Proporção opcional: '1:1' (quadrada), '9:16' (vertical/papel de parede), '16:9' (horizontal), '3:4' ou '4:3'.")
+                ),
+                required = listOf("prompt")
             )
         )
 

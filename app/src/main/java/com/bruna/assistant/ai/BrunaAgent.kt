@@ -1,7 +1,9 @@
 package com.bruna.assistant.ai
 
+import android.content.Context
 import com.bruna.assistant.accessibility.BrunaAccessibilityService
 import com.bruna.assistant.actions.AndroidActionExecutor
+import com.bruna.assistant.actions.ImageStorageHelper
 import com.bruna.assistant.data.AssistantPhase
 import com.bruna.assistant.data.BrunaPreferences
 import com.bruna.assistant.data.ChatMessage
@@ -23,6 +25,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class BrunaAgent(
+    private val appContext: Context,
     private val preferences: BrunaPreferences,
     private val geminiClient: GeminiClient,
     private val actionExecutor: AndroidActionExecutor,
@@ -229,6 +232,7 @@ class BrunaAgent(
                 trimHistoryIfNeeded()
 
                 val badges = mutableListOf<String>()
+                var generatedImagePath: String? = null
                 var finalAnswer = ""
 
                 for (step in 1..MAX_AGENT_STEPS) {
@@ -310,6 +314,44 @@ class BrunaAgent(
                                     }
                                 }
                             }
+                            "generate_image" -> {
+                                val prompt = call.args.optString("prompt", "").trim()
+                                val ratio = call.args.optString("aspect_ratio", "1:1").trim()
+                                if (prompt.isBlank()) {
+                                    JSONObject().put("ok", false).put("message", "Descrição da imagem vazia.")
+                                } else {
+                                    try {
+                                        val img = geminiClient.generateImage(
+                                            apiKey = liveConfig.apiKey,
+                                            preferredModel = liveConfig.imageModel,
+                                            prompt = prompt,
+                                            aspectRatio = ratio
+                                        )
+                                        val saved = ImageStorageHelper.saveGeneratedImage(
+                                            context = appContext,
+                                            bytes = img.bytes,
+                                            mimeType = img.mimeType
+                                        )
+                                        generatedImagePath = saved.localFile.absolutePath
+                                        badges.add(if (saved.savedToGallery) "Imagem salva na Galeria" else "Imagem criada")
+                                        JSONObject()
+                                            .put("ok", true)
+                                            .put(
+                                                "message",
+                                                if (saved.savedToGallery) {
+                                                    "Imagem criada com sucesso, exibida na tela e salva na Galeria (pasta Pictures/Bruna)."
+                                                } else {
+                                                    "Imagem criada com sucesso e exibida na tela."
+                                                }
+                                            )
+                                    } catch (e: Exception) {
+                                        badges.add("Erro ao gerar imagem")
+                                        JSONObject()
+                                            .put("ok", false)
+                                            .put("message", e.message ?: "Não foi possível gerar a imagem.")
+                                    }
+                                }
+                            }
                             else -> {
                                 val exec = actionExecutor.execute(call.name, call.args)
                                 badges.add(exec.badge)
@@ -334,14 +376,19 @@ class BrunaAgent(
                 }
 
                 if (finalAnswer.isBlank()) {
-                    finalAnswer = "Prontinho, concluí os passos que você pediu."
+                    finalAnswer = if (generatedImagePath != null) {
+                        "Prontinho! Criei a sua imagem e já salvei na sua galeria."
+                    } else {
+                        "Prontinho, concluí os passos que você pediu."
+                    }
                 }
 
                 appendMessage(
                     ChatMessage(
                         isUser = false,
                         text = finalAnswer,
-                        actionBadges = badges.distinct()
+                        actionBadges = badges.distinct(),
+                        imagePath = generatedImagePath
                     )
                 )
 
@@ -455,6 +502,7 @@ class BrunaAgent(
         "wait_seconds" -> "Aguardando tela carregar..."
         "set_continuous_listening" -> "Ajustando conversa contínua..."
         "check_app_update" -> "Procurando atualização..."
+        "generate_image" -> "Criando sua imagem..."
         else -> "Executando ação..."
     }
 

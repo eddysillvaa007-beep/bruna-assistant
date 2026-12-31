@@ -25,12 +25,18 @@ data class GeminiTurnResult(
     val functionCalls: List<GeminiFunctionCall>
 )
 
+data class GeneratedImageResult(
+    val bytes: ByteArray,
+    val mimeType: String,
+    val caption: String
+)
+
 class GeminiApiException(val statusCode: Int, message: String) : IOException(message)
 
 class GeminiClient(
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(35, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 ) {
@@ -179,6 +185,80 @@ class GeminiClient(
         }
     }
 
+    /**
+     * Generates an image using Google Gemini's Nano Banana native image models via REST generateContent.
+     * Falls back automatically across available models if one returns 404/unavailable.
+     */
+    suspend fun generateImage(
+        apiKey: String,
+        preferredModel: String,
+        prompt: String,
+        aspectRatio: String = "1:1"
+    ): GeneratedImageResult = withContext(Dispatchers.IO) {
+        val candidatesToTry = listOf(
+            preferredModel.trim().ifBlank { "gemini-3.1-flash-lite-image" },
+            "gemini-3.1-flash-lite-image",
+            "gemini-3.1-flash-image",
+            "gemini-nano-banana-3",
+            "gemini-2.5-flash-image"
+        ).distinct()
+
+        var lastError: Exception? = null
+        val allowedRatios = setOf("1:1", "9:16", "16:9", "3:4", "4:3")
+        val normalizedRatio = aspectRatio.trim().takeIf { it in allowedRatios }
+
+        for (modelId in candidatesToTry) {
+            val url = "$BASE_URL/models/$modelId:generateContent"
+            val genConfig = JSONObject().put(
+                "responseModalities",
+                JSONArray().put("IMAGE").put("TEXT")
+            )
+            if (normalizedRatio != null) {
+                genConfig.put("imageConfig", JSONObject().put("aspectRatio", normalizedRatio))
+            }
+
+            val payload = JSONObject()
+                .put(
+                    "contents",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                    )
+                )
+                .put("generationConfig", genConfig)
+
+            val request = Request.Builder()
+                .url(url)
+                .header("x-goog-api-key", apiKey.trim())
+                .header("Content-Type", "application/json")
+                .post(payload.toString().toRequestBody(jsonMediaType))
+                .build()
+
+            try {
+                httpClient.newCall(request).execute().use { response ->
+                    val bodyString = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        val err = GeminiApiException(response.code, extractApiError(bodyString, response.code))
+                        if (response.code == 404 || response.code == 400) {
+                            lastError = err
+                            return@use
+                        }
+                        throw err
+                    }
+                    return@withContext parseGeneratedImageResponse(bodyString)
+                }
+            } catch (e: GeminiApiException) {
+                lastError = e
+                if (e.statusCode != 404 && e.statusCode != 400) throw e
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+
+        throw (lastError ?: IOException("Não foi possível gerar a imagem agora."))
+    }
+
     private fun buildTtsPayload(
         model: String,
         voiceName: String,
@@ -321,6 +401,50 @@ class GeminiClient(
             val encoded = base64Audio
                 ?: throw IOException("A API de voz Gemini não retornou áudio.")
             return Base64.getDecoder().decode(encoded)
+        }
+
+        internal fun parseGeneratedImageResponse(rawJson: String): GeneratedImageResult {
+            val root = JSONObject(rawJson)
+            val candidates = root.optJSONArray("candidates")
+                ?: throw IOException("A API de imagens não retornou candidatos.")
+            if (candidates.length() == 0) {
+                throw IOException("Nenhuma imagem foi gerada para esse pedido.")
+            }
+
+            val parts = candidates.getJSONObject(0)
+                .optJSONObject("content")
+                ?.optJSONArray("parts")
+                ?: JSONArray()
+
+            var imageBytes: ByteArray? = null
+            var mimeType = "image/png"
+            val textParts = mutableListOf<String>()
+
+            for (i in 0 until parts.length()) {
+                val part = parts.optJSONObject(i) ?: continue
+                val text = part.optString("text", "")
+                if (text.isNotBlank()) textParts.add(text)
+
+                val inline = part.optJSONObject("inlineData") ?: part.optJSONObject("inline_data")
+                if (inline != null) {
+                    val b64 = inline.optString("data", "")
+                    if (b64.isNotBlank()) {
+                        mimeType = inline.optString("mimeType", inline.optString("mime_type", "image/png"))
+                        imageBytes = Base64.getDecoder().decode(b64)
+                    }
+                }
+            }
+
+            val bytes = imageBytes
+                ?: throw IOException(
+                    textParts.firstOrNull()?.takeIf { it.isNotBlank() }
+                        ?: "O modelo não devolveu uma imagem para esse pedido."
+                )
+            return GeneratedImageResult(
+                bytes = bytes,
+                mimeType = mimeType,
+                caption = textParts.joinToString(" ").trim()
+            )
         }
 
         internal fun extractApiError(bodyString: String, code: Int): String {

@@ -34,6 +34,7 @@ class BrunaApp : Application() {
         voicePlayer = BrunaVoicePlayer(this, geminiClient)
         appUpdater = AppUpdater(this)
         agent = BrunaAgent(
+            appContext = this,
             preferences = preferences,
             geminiClient = geminiClient,
             actionExecutor = actionExecutor,
