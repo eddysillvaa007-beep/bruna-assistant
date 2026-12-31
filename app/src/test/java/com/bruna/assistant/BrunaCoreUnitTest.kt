@@ -136,5 +136,17 @@ class BrunaCoreUnitTest {
         assertEquals("v1.4.0", parsed?.versionTag)
         assertEquals(17000000L, parsed?.apkSizeBytes)
         assertTrue(parsed?.apkDownloadUrl?.endsWith(".apk") == true)
+
+        val manifestJson = """
+            {
+              "version": "1.4.0",
+              "notes": "Voz mais rápida",
+              "apkUrl": "https://github.com/eddysillvaa007-beep/bruna-assistant/raw/releases/Bruna-Assistente-v1.4.0.apk",
+              "sizeBytes": 17500000
+            }
+        """.trimIndent()
+        val parsedManifest = com.bruna.assistant.update.AppUpdater.parseReleaseJson(manifestJson)
+        assertEquals("v1.4.0", parsedManifest?.versionTag)
+        assertEquals(17500000L, parsedManifest?.apkSizeBytes)
     }
 }

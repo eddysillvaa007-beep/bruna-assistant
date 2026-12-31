@@ -183,10 +183,27 @@ class AppUpdater(
 
     companion object {
         const val REPO_SLUG = "eddysillvaa007-beep/bruna-assistant"
-        const val LATEST_RELEASE_URL = "https://api.github.com/repos/$REPO_SLUG/releases/latest"
+        const val LATEST_RELEASE_URL = "https://raw.githubusercontent.com/$REPO_SLUG/releases/latest.json"
 
         internal fun parseReleaseJson(rawJson: String): ReleaseInfo? {
             val root = JSONObject(rawJson)
+
+            // Primary lightweight manifest format (releases/latest.json)
+            if (root.has("version") && root.has("apkUrl")) {
+                val ver = root.optString("version", "").trim()
+                val url = root.optString("apkUrl", "").trim()
+                if (ver.isBlank() || url.isBlank()) return null
+                val tag = if (ver.startsWith("v", ignoreCase = true)) ver else "v$ver"
+                return ReleaseInfo(
+                    versionTag = tag,
+                    title = root.optString("title", "Bruna $tag").ifBlank { "Bruna $tag" },
+                    notes = root.optString("notes", "").trim(),
+                    apkDownloadUrl = url,
+                    apkSizeBytes = root.optLong("sizeBytes", 0L)
+                )
+            }
+
+            // Secondary GitHub Releases API JSON format
             val tag = root.optString("tag_name", "").trim()
             if (tag.isBlank()) return null
 
