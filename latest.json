@@ -1,0 +1,8 @@
+{
+  "version": "1.6.0",
+  "versionCode": 8,
+  "title": "Bruna v1.6.0 — Imagens 4K Realistas + Configurações por Voz",
+  "notes": "Suporte a imagens fotorrealistas em 4K (Nano Banana 3 com fallback automático), controle das configurações da própria Bruna por voz e execução direta dos comandos no celular.",
+  "apkUrl": "https://github.com/eddysillvaa007-beep/bruna-assistant/raw/releases/Bruna-Assistente-v1.6.0.apk",
+  "sizeBytes": 17160125
+}
