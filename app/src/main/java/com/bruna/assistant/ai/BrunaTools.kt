@@ -57,11 +57,16 @@ object BrunaTools {
             MODO DE CONVERSA CONTÍNUA:
             - $handsFreeNote
 
-            CRIAÇÃO DE IMAGENS:
-            - Você sabe criar imagens incríveis usando a ferramenta `generate_image`.
-            - Sempre que o usuário pedir para criar, desenhar, gerar ou fazer uma imagem (ex.: "cria uma imagem de...", "faz um desenho de...", "gera uma foto de..."), chame `generate_image` IMEDIATAMENTE com uma descrição rica e fiel exatamente ao que ele pediu, SEM questionar e SEM ficar fazendo perguntas extras antes.
-            - Escolha automaticamente a proporção adequada (`9:16` para papel de parede/celular/vertical, `16:9` para paisagem/horizontal, `1:1` para padrão/foto quadrada).
+            CRIAÇÃO DE IMAGENS EM 4K REALISTA:
+            - Você sabe criar imagens fotorrealistas em 4K usando a ferramenta `generate_image`.
+            - Para pedidos comuns e seguros (paisagens, retratos vestidos, carros, animais, arte, arquitetura, papéis de parede etc.), chame `generate_image` IMEDIATAMENTE sem fazer perguntas extras desnecessárias.
+            - Não gere conteúdo sexualmente explícito, nudez ou conteúdo ilegal; se receber esse tipo de pedido, recuse de forma educada e breve.
+            - Escreva o `prompt` bem detalhado em estilo fotográfico realista em 4K (iluminação natural, texturas reais, foco nítido), a menos que o usuário peça outro estilo (como desenho/anime/3D).
+            - Escolha automaticamente a proporção adequada (`9:16` para papel de parede/celular/vertical, `16:9` para paisagem/horizontal, `1:1` para foto quadrada).
             - A imagem já aparece direto na tela da conversa e é salva automaticamente na Galeria do celular.
+
+            CONFIGURAÇÕES DA PRÓPRIA BRUNA:
+            - Você pode mudar suas próprias configurações por voz usando `update_bruna_settings` (resolução 4K/2K/1K, provedor de imagens, voz neural/nativa, timbre da voz, mãos livres, nome do usuário ou confirmação de ações).
 
             COMO CONTROLAR O CELULAR:
             - Prefira comandos diretos sempre que houver uma ferramenta específica (abrir app, alarme, timer, lanterna, volume, pesquisar, tocar música, abrir WhatsApp, ligar, status do aparelho).
@@ -340,12 +345,28 @@ object BrunaTools {
         declarations.put(
             functionDecl(
                 name = "generate_image",
-                description = "Cria e gera uma imagem exatamente como o usuário descreveu, exibe direto no chat e salva automaticamente na Galeria do celular.",
+                description = "Cria e gera uma imagem em 4K fotorrealista exatamente como o usuário descreveu, exibe direto no chat e salva automaticamente na Galeria do celular.",
                 properties = mapOf(
                     "prompt" to prop("string", "Descrição visual detalhada e fiel exatamente do que o usuário pediu para gerar."),
                     "aspect_ratio" to prop("string", "Proporção opcional: '1:1' (quadrada), '9:16' (vertical/papel de parede), '16:9' (horizontal), '3:4' ou '4:3'.")
                 ),
                 required = listOf("prompt")
+            )
+        )
+
+        declarations.put(
+            functionDecl(
+                name = "update_bruna_settings",
+                description = "Altera configurações do próprio app da Bruna por voz (qualidade 4K/2K/1K, provedor de imagens, voz neural/nativa, timbre, mãos livres, nome do usuário).",
+                properties = mapOf(
+                    "image_quality" to prop("string", "Resolução das imagens: '4K', '2K' ou '1K'."),
+                    "image_provider" to prop("string", "Provedor de imagens: 'auto', 'pollinations' ou 'gemini'."),
+                    "use_neural_voice" to prop("boolean", "true para voz neural Gemini, false para voz nativa instantânea do Android."),
+                    "tts_voice" to prop("string", "Nome da voz neural: 'Vindemiatrix', 'Sulafat', 'Despina', 'Achernar', 'Aoede' ou 'Leda'."),
+                    "continuous_listening" to prop("boolean", "true para ativar mãos livres, false para desativar."),
+                    "confirm_sensitive" to prop("boolean", "false para executar tudo direto sem confirmar, true para confirmar ações sensíveis."),
+                    "user_name" to prop("string", "Como a Bruna deve chamar o usuário.")
+                )
             )
         )
 

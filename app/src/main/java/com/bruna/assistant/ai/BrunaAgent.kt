@@ -326,7 +326,8 @@ class BrunaAgent(
                                             preferredModel = liveConfig.imageModel,
                                             prompt = prompt,
                                             aspectRatio = ratio,
-                                            provider = liveConfig.imageProvider
+                                            provider = liveConfig.imageProvider,
+                                            imageQuality = liveConfig.imageQuality
                                         )
                                         val saved = ImageStorageHelper.saveGeneratedImage(
                                             context = appContext,
@@ -334,7 +335,7 @@ class BrunaAgent(
                                             mimeType = img.mimeType
                                         )
                                         generatedImagePath = saved.localFile.absolutePath
-                                        badges.add(if (saved.savedToGallery) "Imagem salva na Galeria" else "Imagem criada")
+                                        badges.add(if (saved.savedToGallery) "Imagem ${liveConfig.imageQuality} na Galeria" else "Imagem criada")
                                         JSONObject()
                                             .put("ok", true)
                                             .put(
@@ -352,6 +353,62 @@ class BrunaAgent(
                                             .put("message", e.message ?: "Não foi possível gerar a imagem.")
                                     }
                                 }
+                            }
+                            "update_bruna_settings" -> {
+                                val changes = mutableListOf<String>()
+                                preferences.updateSettings { current ->
+                                    var updated = current
+                                    if (call.args.has("image_quality")) {
+                                        val q = call.args.optString("image_quality").trim().uppercase()
+                                        if (q in setOf("4K", "2K", "1K")) {
+                                            updated = updated.copy(imageQuality = q)
+                                            changes.add("Resolução $q")
+                                        }
+                                    }
+                                    if (call.args.has("image_provider")) {
+                                        val p = call.args.optString("image_provider").trim().lowercase()
+                                        if (p in setOf("auto", "pollinations", "gemini")) {
+                                            updated = updated.copy(imageProvider = p)
+                                            changes.add("Provedor $p")
+                                        }
+                                    }
+                                    if (call.args.has("use_neural_voice")) {
+                                        val v = call.args.optBoolean("use_neural_voice")
+                                        updated = updated.copy(useNeuralVoice = v)
+                                        changes.add(if (v) "Voz neural" else "Voz instantânea")
+                                    }
+                                    if (call.args.has("tts_voice")) {
+                                        val voice = call.args.optString("tts_voice").trim()
+                                        if (voice.isNotBlank()) {
+                                            updated = updated.copy(ttsVoice = voice)
+                                            changes.add("Timbre $voice")
+                                        }
+                                    }
+                                    if (call.args.has("continuous_listening")) {
+                                        val c = call.args.optBoolean("continuous_listening")
+                                        updated = updated.copy(continuousListening = c)
+                                        handsFreeSessionActive = c
+                                        changes.add(if (c) "Mãos livres ON" else "Mãos livres OFF")
+                                    }
+                                    if (call.args.has("confirm_sensitive")) {
+                                        val cs = call.args.optBoolean("confirm_sensitive")
+                                        updated = updated.copy(confirmSensitiveActions = cs)
+                                        changes.add(if (cs) "Confirmação ON" else "Execução direta")
+                                    }
+                                    if (call.args.has("user_name")) {
+                                        val n = call.args.optString("user_name").trim()
+                                        if (n.isNotBlank()) {
+                                            updated = updated.copy(userName = n)
+                                            changes.add("Nome: $n")
+                                        }
+                                    }
+                                    updated
+                                }
+                                badges.add("Configurações atualizadas")
+                                JSONObject().put("ok", true).put(
+                                    "message",
+                                    if (changes.isEmpty()) "Configurações mantidas." else "Atualizei: ${changes.joinToString(", ")}."
+                                )
                             }
                             else -> {
                                 val exec = actionExecutor.execute(call.name, call.args)
@@ -503,7 +560,8 @@ class BrunaAgent(
         "wait_seconds" -> "Aguardando tela carregar..."
         "set_continuous_listening" -> "Ajustando conversa contínua..."
         "check_app_update" -> "Procurando atualização..."
-        "generate_image" -> "Criando sua imagem..."
+        "generate_image" -> "Criando sua imagem em 4K..."
+        "update_bruna_settings" -> "Atualizando configurações..."
         else -> "Executando ação..."
     }
 

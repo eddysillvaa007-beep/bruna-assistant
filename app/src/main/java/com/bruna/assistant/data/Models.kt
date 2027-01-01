@@ -39,6 +39,7 @@ data class BrunaConfig(
     val userName: String = "",
     val llmModel: String = DEFAULT_LLM_MODEL,
     val imageModel: String = DEFAULT_IMAGE_MODEL,
+    val imageQuality: String = DEFAULT_IMAGE_QUALITY,
     val imageProvider: String = DEFAULT_IMAGE_PROVIDER,
     val useNeuralVoice: Boolean = true,
     val ttsModel: String = DEFAULT_TTS_MODEL,
@@ -54,7 +55,8 @@ data class BrunaConfig(
 
     companion object {
         const val DEFAULT_LLM_MODEL = "gemini-3.5-flash-lite"
-        const val DEFAULT_IMAGE_MODEL = "gemini-3.1-flash-lite-image"
+        const val DEFAULT_IMAGE_MODEL = "gemini-nano-banana-3"
+        const val DEFAULT_IMAGE_QUALITY = "4K"
         const val DEFAULT_IMAGE_PROVIDER = "auto"
         const val DEFAULT_TTS_MODEL = "gemini-3.8-flash-lite-tts"
         const val DEFAULT_TTS_VOICE = "Vindemiatrix"
@@ -66,15 +68,21 @@ data class BrunaConfig(
         )
 
         val IMAGE_PROVIDERS = listOf(
-            "auto" to "Automático: Gemini (4 modelos) + Pollinations grátis (Recomendado)",
+            "auto" to "Automático: Gemini 4K + Pollinations grátis (Recomendado)",
             "pollinations" to "Somente Pollinations Grátis (não gasta cota Gemini)",
-            "gemini" to "Somente Gemini (Nano Banana)"
+            "gemini" to "Somente Gemini (Nano Banana 4K)"
+        )
+
+        val IMAGE_QUALITIES = listOf(
+            "4K" to "4K Ultra Realista (Máxima nitidez)",
+            "2K" to "2K Alta Definição (Mais rápido)",
+            "1K" to "1K Padrão (Econômico)"
         )
 
         val IMAGE_MODELS = listOf(
-            "gemini-3.1-flash-lite-image" to "Nano Banana 2 Lite (Mais rápido)",
+            "gemini-nano-banana-3" to "Nano Banana 3 (4K Ultra Realista • Recomendado)",
             "gemini-3.1-flash-image" to "Nano Banana 2 (Equilibrado)",
-            "gemini-nano-banana-3" to "Nano Banana 3 (Máxima qualidade)"
+            "gemini-3.1-flash-lite-image" to "Nano Banana 2 Lite (Mais rápido)"
         )
 
         val TTS_MODELS = listOf(

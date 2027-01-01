@@ -94,6 +94,7 @@ fun SettingsScreen(
     var userName by remember(config) { mutableStateOf(config.userName) }
     var llmModel by remember(config) { mutableStateOf(config.llmModel) }
     var imageModel by remember(config) { mutableStateOf(config.imageModel) }
+    var imageQuality by remember(config) { mutableStateOf(config.imageQuality) }
     var imageProvider by remember(config) { mutableStateOf(config.imageProvider) }
     var useNeuralVoice by remember(config) { mutableStateOf(config.useNeuralVoice) }
     var ttsModel by remember(config) { mutableStateOf(config.ttsModel) }
@@ -109,6 +110,7 @@ fun SettingsScreen(
         userName = userName,
         llmModel = llmModel,
         imageModel = imageModel,
+        imageQuality = imageQuality,
         imageProvider = imageProvider,
         useNeuralVoice = useNeuralVoice,
         ttsModel = ttsModel,
@@ -405,6 +407,29 @@ fun SettingsScreen(
                         RadioButton(
                             selected = imageProvider == id,
                             onClick = { imageProvider = id },
+                            colors = RadioButtonDefaults.colors(selectedColor = RosePrimary)
+                        )
+                        Text(label, color = CreamText, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Resolução das imagens:",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = PeachSecondary
+                )
+                BrunaConfig.IMAGE_QUALITIES.forEach { (id, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { imageQuality = id }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = imageQuality == id,
+                            onClick = { imageQuality = id },
                             colors = RadioButtonDefaults.colors(selectedColor = RosePrimary)
                         )
                         Text(label, color = CreamText, style = MaterialTheme.typography.bodySmall)

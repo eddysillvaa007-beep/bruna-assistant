@@ -187,4 +187,14 @@ class BrunaCoreUnitTest {
         assertTrue(url.contains("width=576&height=1024"))
         assertTrue(url.contains("seed=42"))
     }
+
+    @Test
+    fun enhanceRealisticPrompt_adds4kPhotoCuesUnlessNonPhotoStyle() {
+        val enhanced = GeminiClient.enhanceRealisticPrompt("carro esportivo vermelho na chuva")
+        assertTrue(enhanced.contains("4K"))
+        assertTrue(enhanced.contains("ultra-realistic"))
+
+        val anime = GeminiClient.enhanceRealisticPrompt("samurai em estilo anime")
+        assertEquals("samurai em estilo anime", anime)
+    }
 }
