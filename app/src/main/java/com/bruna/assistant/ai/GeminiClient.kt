@@ -52,7 +52,9 @@ class GeminiClient(
         val modelsToTry = listOf(
             model.trim().ifBlank { "gemini-3.5-flash-lite" },
             "gemini-3.5-flash-lite",
-            "gemini-2.5-flash-lite"
+            "gemini-2.5-flash-lite",
+            "gemini-3.8-flash",
+            "gemini-helium"
         ).distinct()
 
         val payload = JSONObject().apply {
@@ -75,30 +77,35 @@ class GeminiClient(
         val bodyStr = payload.toString()
 
         var lastError: Exception? = null
-        for (modelId in modelsToTry) {
-            val url = "$BASE_URL/models/$modelId:generateContent"
-            val request = Request.Builder()
-                .url(url)
-                .header("x-goog-api-key", apiKey.trim())
-                .header("Content-Type", "application/json")
-                .post(bodyStr.toRequestBody(jsonMediaType))
-                .build()
+        for (attempt in 0..1) {
+            for (modelId in modelsToTry) {
+                val url = "$BASE_URL/models/$modelId:generateContent"
+                val request = Request.Builder()
+                    .url(url)
+                    .header("x-goog-api-key", apiKey.trim())
+                    .header("Content-Type", "application/json")
+                    .post(bodyStr.toRequestBody(jsonMediaType))
+                    .build()
 
-            httpClient.newCall(request).execute().use { response ->
-                val bodyString = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    val err = GeminiApiException(response.code, extractApiError(bodyString, response.code))
-                    // Auto-fallback to next light model on rate-limit or transient server overload
-                    if (response.code == 429 || response.code == 503 || response.code == 404) {
-                        lastError = err
-                        return@use
+                httpClient.newCall(request).execute().use { response ->
+                    val bodyString = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        val err = GeminiApiException(response.code, extractApiError(bodyString, response.code))
+                        // Auto-fallback to next model on rate-limit, overload (503), or unavailable (404)
+                        if (response.code == 429 || response.code == 503 || response.code == 404) {
+                            lastError = err
+                            return@use
+                        }
+                        throw err
                     }
-                    throw err
+                    return@withContext parseGenerateContentResponse(bodyString)
                 }
-                return@withContext parseGenerateContentResponse(bodyString)
+            }
+            if (attempt == 0) {
+                kotlinx.coroutines.delay(900L)
             }
         }
-        throw (lastError ?: IOException("Erro ao falar com a API Gemini."))
+        throw (lastError ?: IOException("Os servidores da IA estão bem ocupados agora. Tente novamente em alguns segundos!"))
     }
 
     /**
@@ -282,7 +289,7 @@ class GeminiClient(
             try {
                 return@withContext generatePollinationsImage(prompt, aspectRatio)
             } catch (pollinationsErr: Exception) {
-                lastError = lastError ?: pollinationsErr
+                lastError = pollinationsErr
             }
         }
 

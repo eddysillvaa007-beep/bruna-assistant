@@ -206,11 +206,11 @@ fun MainScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (permissions.hasAccessibility) {
+                        text = (if (permissions.hasAccessibility) {
                             "Agente de Tela ativo"
                         } else {
                             "Modo comandos diretos"
-                        },
+                        }) + " • v${com.bruna.assistant.BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.bodySmall,
                         color = SoftMutedText,
                         maxLines = 1,
