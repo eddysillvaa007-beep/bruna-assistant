@@ -39,6 +39,7 @@ data class BrunaConfig(
     val userName: String = "",
     val llmModel: String = DEFAULT_LLM_MODEL,
     val imageModel: String = DEFAULT_IMAGE_MODEL,
+    val imageProvider: String = DEFAULT_IMAGE_PROVIDER,
     val useNeuralVoice: Boolean = true,
     val ttsModel: String = DEFAULT_TTS_MODEL,
     val ttsVoice: String = DEFAULT_TTS_VOICE,
@@ -54,6 +55,7 @@ data class BrunaConfig(
     companion object {
         const val DEFAULT_LLM_MODEL = "gemini-3.5-flash-lite"
         const val DEFAULT_IMAGE_MODEL = "gemini-3.1-flash-lite-image"
+        const val DEFAULT_IMAGE_PROVIDER = "auto"
         const val DEFAULT_TTS_MODEL = "gemini-3.8-flash-lite-tts"
         const val DEFAULT_TTS_VOICE = "Vindemiatrix"
 
@@ -61,6 +63,12 @@ data class BrunaConfig(
             "gemini-3.5-flash-lite" to "Gemini 3.5 Flash-Lite (Rápido e econômico)",
             "gemini-2.5-flash-lite" to "Gemini 2.5 Flash-Lite (Compatível / leve)",
             "gemini-3.8-flash" to "Gemini 3.8 Flash (Mais inteligente)"
+        )
+
+        val IMAGE_PROVIDERS = listOf(
+            "auto" to "Automático: Gemini (4 modelos) + Pollinations grátis (Recomendado)",
+            "pollinations" to "Somente Pollinations Grátis (não gasta cota Gemini)",
+            "gemini" to "Somente Gemini (Nano Banana)"
         )
 
         val IMAGE_MODELS = listOf(

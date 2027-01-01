@@ -325,7 +325,8 @@ class BrunaAgent(
                                             apiKey = liveConfig.apiKey,
                                             preferredModel = liveConfig.imageModel,
                                             prompt = prompt,
-                                            aspectRatio = ratio
+                                            aspectRatio = ratio,
+                                            provider = liveConfig.imageProvider
                                         )
                                         val saved = ImageStorageHelper.saveGeneratedImage(
                                             context = appContext,

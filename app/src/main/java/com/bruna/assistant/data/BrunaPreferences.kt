@@ -31,6 +31,7 @@ class BrunaPreferences(context: Context) {
         userName = prefs.getString(KEY_USER_NAME, "") ?: "",
         llmModel = prefs.getString(KEY_LLM_MODEL, BrunaConfig.DEFAULT_LLM_MODEL) ?: BrunaConfig.DEFAULT_LLM_MODEL,
         imageModel = prefs.getString(KEY_IMAGE_MODEL, BrunaConfig.DEFAULT_IMAGE_MODEL) ?: BrunaConfig.DEFAULT_IMAGE_MODEL,
+        imageProvider = prefs.getString(KEY_IMAGE_PROVIDER, BrunaConfig.DEFAULT_IMAGE_PROVIDER) ?: BrunaConfig.DEFAULT_IMAGE_PROVIDER,
         useNeuralVoice = prefs.getBoolean(KEY_USE_NEURAL_VOICE, true),
         ttsModel = prefs.getString(KEY_TTS_MODEL, BrunaConfig.DEFAULT_TTS_MODEL) ?: BrunaConfig.DEFAULT_TTS_MODEL,
         ttsVoice = prefs.getString(KEY_TTS_VOICE, BrunaConfig.DEFAULT_TTS_VOICE) ?: BrunaConfig.DEFAULT_TTS_VOICE,
@@ -52,6 +53,7 @@ class BrunaPreferences(context: Context) {
             .putString(KEY_USER_NAME, newConfig.userName.trim())
             .putString(KEY_LLM_MODEL, newConfig.llmModel.trim().ifEmpty { BrunaConfig.DEFAULT_LLM_MODEL })
             .putString(KEY_IMAGE_MODEL, newConfig.imageModel.trim().ifEmpty { BrunaConfig.DEFAULT_IMAGE_MODEL })
+            .putString(KEY_IMAGE_PROVIDER, newConfig.imageProvider.trim().ifEmpty { BrunaConfig.DEFAULT_IMAGE_PROVIDER })
             .putBoolean(KEY_USE_NEURAL_VOICE, newConfig.useNeuralVoice)
             .putString(KEY_TTS_MODEL, newConfig.ttsModel.trim().ifEmpty { BrunaConfig.DEFAULT_TTS_MODEL })
             .putString(KEY_TTS_VOICE, newConfig.ttsVoice.trim().ifEmpty { BrunaConfig.DEFAULT_TTS_VOICE })
@@ -73,6 +75,7 @@ class BrunaPreferences(context: Context) {
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_LLM_MODEL = "llm_model"
         private const val KEY_IMAGE_MODEL = "image_model"
+        private const val KEY_IMAGE_PROVIDER = "image_provider"
         private const val KEY_USE_NEURAL_VOICE = "use_neural_voice"
         private const val KEY_TTS_MODEL = "tts_model"
         private const val KEY_TTS_VOICE = "tts_voice"

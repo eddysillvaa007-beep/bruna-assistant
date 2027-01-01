@@ -179,4 +179,12 @@ class BrunaCoreUnitTest {
         assertTrue(parsed.bytes.contentEquals(sampleImg))
         assertEquals("Aqui está sua imagem!", parsed.caption)
     }
+
+    @Test
+    fun buildPollinationsUrl_respectsAspectRatioAndEncodesPrompt() {
+        val url = GeminiClient.buildPollinationsUrl("gato astronauta", "9:16", 42L)
+        assertTrue(url.startsWith("https://image.pollinations.ai/prompt/gato%20astronauta"))
+        assertTrue(url.contains("width=576&height=1024"))
+        assertTrue(url.contains("seed=42"))
+    }
 }

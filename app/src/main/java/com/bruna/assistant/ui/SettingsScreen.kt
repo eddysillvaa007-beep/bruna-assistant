@@ -94,6 +94,7 @@ fun SettingsScreen(
     var userName by remember(config) { mutableStateOf(config.userName) }
     var llmModel by remember(config) { mutableStateOf(config.llmModel) }
     var imageModel by remember(config) { mutableStateOf(config.imageModel) }
+    var imageProvider by remember(config) { mutableStateOf(config.imageProvider) }
     var useNeuralVoice by remember(config) { mutableStateOf(config.useNeuralVoice) }
     var ttsModel by remember(config) { mutableStateOf(config.ttsModel) }
     var ttsVoice by remember(config) { mutableStateOf(config.ttsVoice) }
@@ -108,6 +109,7 @@ fun SettingsScreen(
         userName = userName,
         llmModel = llmModel,
         imageModel = imageModel,
+        imageProvider = imageProvider,
         useNeuralVoice = useNeuralVoice,
         ttsModel = ttsModel,
         ttsVoice = ttsVoice,
@@ -388,7 +390,30 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Modelo de criação de imagens:",
+                    text = "Provedor de criação de imagens:",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = PeachSecondary
+                )
+                BrunaConfig.IMAGE_PROVIDERS.forEach { (id, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { imageProvider = id }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = imageProvider == id,
+                            onClick = { imageProvider = id },
+                            colors = RadioButtonDefaults.colors(selectedColor = RosePrimary)
+                        )
+                        Text(label, color = CreamText, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Modelo Gemini de imagens:",
                     style = MaterialTheme.typography.labelLarge,
                     color = PeachSecondary
                 )

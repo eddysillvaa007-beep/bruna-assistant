@@ -49,7 +49,11 @@ class GeminiClient(
         contents: List<JSONObject>,
         tools: JSONArray
     ): GeminiTurnResult = withContext(Dispatchers.IO) {
-        val url = "$BASE_URL/models/$model:generateContent"
+        val modelsToTry = listOf(
+            model.trim().ifBlank { "gemini-3.5-flash-lite" },
+            "gemini-3.5-flash-lite",
+            "gemini-2.5-flash-lite"
+        ).distinct()
 
         val payload = JSONObject().apply {
             put(
@@ -68,22 +72,33 @@ class GeminiClient(
                 JSONObject().put("maxOutputTokens", 300)
             )
         }
+        val bodyStr = payload.toString()
 
-        val request = Request.Builder()
-            .url(url)
-            .header("x-goog-api-key", apiKey.trim())
-            .header("Content-Type", "application/json")
-            .post(payload.toString().toRequestBody(jsonMediaType))
-            .build()
+        var lastError: Exception? = null
+        for (modelId in modelsToTry) {
+            val url = "$BASE_URL/models/$modelId:generateContent"
+            val request = Request.Builder()
+                .url(url)
+                .header("x-goog-api-key", apiKey.trim())
+                .header("Content-Type", "application/json")
+                .post(bodyStr.toRequestBody(jsonMediaType))
+                .build()
 
-        httpClient.newCall(request).execute().use { response ->
-            val bodyString = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val friendlyError = extractApiError(bodyString, response.code)
-                throw GeminiApiException(response.code, friendlyError)
+            httpClient.newCall(request).execute().use { response ->
+                val bodyString = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    val err = GeminiApiException(response.code, extractApiError(bodyString, response.code))
+                    // Auto-fallback to next light model on rate-limit or transient server overload
+                    if (response.code == 429 || response.code == 503 || response.code == 404) {
+                        lastError = err
+                        return@use
+                    }
+                    throw err
+                }
+                return@withContext parseGenerateContentResponse(bodyString)
             }
-            parseGenerateContentResponse(bodyString)
         }
+        throw (lastError ?: IOException("Erro ao falar com a API Gemini."))
     }
 
     /**
@@ -186,77 +201,128 @@ class GeminiClient(
     }
 
     /**
-     * Generates an image using Google Gemini's Nano Banana native image models via REST generateContent.
-     * Falls back automatically across available models if one returns 404/unavailable.
+     * Generates an image with maximum free availability:
+     * - provider="auto": tries up to 4 Gemini Nano Banana image models (falling back on 400/403/404/429/503),
+     *   then seamlessly falls back to Pollinations Free Classic (no API key needed!).
+     * - provider="pollinations": uses Pollinations Free Classic directly without spending Gemini quota.
+     * - provider="gemini": tries Gemini image models only.
      */
     suspend fun generateImage(
         apiKey: String,
         preferredModel: String,
         prompt: String,
-        aspectRatio: String = "1:1"
+        aspectRatio: String = "1:1",
+        provider: String = "auto"
     ): GeneratedImageResult = withContext(Dispatchers.IO) {
+        if (provider.equals("pollinations", ignoreCase = true)) {
+            return@withContext generatePollinationsImage(prompt, aspectRatio)
+        }
+
         val candidatesToTry = listOf(
             preferredModel.trim().ifBlank { "gemini-3.1-flash-lite-image" },
             "gemini-3.1-flash-lite-image",
             "gemini-3.1-flash-image",
-            "gemini-nano-banana-3",
-            "gemini-2.5-flash-image"
+            "gemini-2.5-flash-image",
+            "gemini-nano-banana-3"
         ).distinct()
 
         var lastError: Exception? = null
         val allowedRatios = setOf("1:1", "9:16", "16:9", "3:4", "4:3")
         val normalizedRatio = aspectRatio.trim().takeIf { it in allowedRatios }
 
-        for (modelId in candidatesToTry) {
-            val url = "$BASE_URL/models/$modelId:generateContent"
-            val genConfig = JSONObject().put(
-                "responseModalities",
-                JSONArray().put("IMAGE").put("TEXT")
-            )
-            if (normalizedRatio != null) {
-                genConfig.put("imageConfig", JSONObject().put("aspectRatio", normalizedRatio))
-            }
-
-            val payload = JSONObject()
-                .put(
-                    "contents",
-                    JSONArray().put(
-                        JSONObject()
-                            .put("role", "user")
-                            .put("parts", JSONArray().put(JSONObject().put("text", prompt)))
-                    )
+        if (apiKey.isNotBlank()) {
+            for (modelId in candidatesToTry) {
+                val url = "$BASE_URL/models/$modelId:generateContent"
+                val genConfig = JSONObject().put(
+                    "responseModalities",
+                    JSONArray().put("IMAGE").put("TEXT")
                 )
-                .put("generationConfig", genConfig)
+                if (normalizedRatio != null) {
+                    genConfig.put("imageConfig", JSONObject().put("aspectRatio", normalizedRatio))
+                }
 
-            val request = Request.Builder()
-                .url(url)
-                .header("x-goog-api-key", apiKey.trim())
-                .header("Content-Type", "application/json")
-                .post(payload.toString().toRequestBody(jsonMediaType))
-                .build()
+                val payload = JSONObject()
+                    .put(
+                        "contents",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("role", "user")
+                                .put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                        )
+                    )
+                    .put("generationConfig", genConfig)
 
-            try {
-                httpClient.newCall(request).execute().use { response ->
-                    val bodyString = response.body?.string().orEmpty()
-                    if (!response.isSuccessful) {
-                        val err = GeminiApiException(response.code, extractApiError(bodyString, response.code))
-                        if (response.code == 404 || response.code == 400) {
-                            lastError = err
+                val request = Request.Builder()
+                    .url(url)
+                    .header("x-goog-api-key", apiKey.trim())
+                    .header("Content-Type", "application/json")
+                    .post(payload.toString().toRequestBody(jsonMediaType))
+                    .build()
+
+                try {
+                    httpClient.newCall(request).execute().use { response ->
+                        val bodyString = response.body?.string().orEmpty()
+                        if (!response.isSuccessful) {
+                            lastError = GeminiApiException(
+                                response.code,
+                                extractApiError(bodyString, response.code)
+                            )
                             return@use
                         }
-                        throw err
+                        return@withContext parseGeneratedImageResponse(bodyString)
                     }
-                    return@withContext parseGeneratedImageResponse(bodyString)
+                } catch (e: Exception) {
+                    lastError = e
                 }
-            } catch (e: GeminiApiException) {
-                lastError = e
-                if (e.statusCode != 404 && e.statusCode != 400) throw e
-            } catch (e: Exception) {
-                lastError = e
+            }
+        }
+
+        // Seamless free fallback when Gemini image quota is exhausted or unavailable
+        if (!provider.equals("gemini", ignoreCase = true)) {
+            try {
+                return@withContext generatePollinationsImage(prompt, aspectRatio)
+            } catch (pollinationsErr: Exception) {
+                lastError = lastError ?: pollinationsErr
             }
         }
 
         throw (lastError ?: IOException("Não foi possível gerar a imagem agora."))
+    }
+
+    private suspend fun generatePollinationsImage(
+        prompt: String,
+        aspectRatio: String
+    ): GeneratedImageResult = withContext(Dispatchers.IO) {
+        val url = buildPollinationsUrl(prompt, aspectRatio, System.currentTimeMillis() % 1_000_000)
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "BrunaAssistant/1.5")
+            .get()
+            .build()
+
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw GeminiApiException(
+                    response.code,
+                    if (response.code == 402 || response.code == 429) {
+                        "O servidor gratuito de imagens pede ~45 segundos entre uma imagem e outra. Tente de novo em instantes!"
+                    } else {
+                        "Servidor gratuito de imagens ocupado (HTTP ${response.code})."
+                    }
+                )
+            }
+            val mime = response.header("Content-Type")?.substringBefore(';')?.trim().orEmpty()
+            val bytes = response.body?.bytes()
+                ?: throw IOException("Imagem vazia retornada pelo servidor.")
+            if (bytes.size < 1024 || (!mime.startsWith("image/", ignoreCase = true) && mime.isNotBlank())) {
+                throw IOException("O servidor gratuito não retornou uma imagem válida agora.")
+            }
+            GeneratedImageResult(
+                bytes = bytes,
+                mimeType = mime.ifBlank { "image/jpeg" },
+                caption = "Gerada via Pollinations gratuito"
+            )
+        }
     }
 
     private fun buildTtsPayload(
@@ -445,6 +511,18 @@ class GeminiClient(
                 mimeType = mimeType,
                 caption = textParts.joinToString(" ").trim()
             )
+        }
+
+        internal fun buildPollinationsUrl(prompt: String, aspectRatio: String, seed: Long): String {
+            val (w, h) = when (aspectRatio.trim()) {
+                "9:16" -> 576 to 1024
+                "16:9" -> 1024 to 576
+                "3:4" -> 640 to 854
+                "4:3" -> 854 to 640
+                else -> 768 to 768
+            }
+            val encoded = java.net.URLEncoder.encode(prompt.trim().take(400), "UTF-8").replace("+", "%20")
+            return "https://image.pollinations.ai/prompt/$encoded?width=$w&height=$h&seed=$seed&nologo=true"
         }
 
         internal fun extractApiError(bodyString: String, code: Int): String {
